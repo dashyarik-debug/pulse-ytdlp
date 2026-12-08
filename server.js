@@ -5,6 +5,7 @@ const path = require('path');
 
 const PORT = process.env.PORT || 10000;
 const CACHE_DIR = '/tmp/ytdlp-cache';
+const COOKIES_PATH = '/etc/secrets/cookies.txt';
 fs.mkdirSync(CACHE_DIR, { recursive: true });
 
 const BAD_WORDS = /\b(cover|кавер|remix|ремикс|live|концерт|unplugged|acoustic|акустик|slowed|sped\s*up|nightcore|instrumental|минусовка|karaoke|караоке|demo|radio\s*edit)\b/i;
@@ -16,20 +17,37 @@ function buildYoutubeWatchUrl(id) {
   return u.toString();
 }
 
+function getCookieArgs() {
+  if (fs.existsSync(COOKIES_PATH)) {
+    const tmpCookies = '/tmp/yt-cookies.txt';
+    try {
+      fs.copyFileSync(COOKIES_PATH, tmpCookies);
+      return ['--cookies', tmpCookies];
+    } catch {
+      return ['--cookies', COOKIES_PATH];
+    }
+  }
+  return [];
+}
+
 function runYtDlpJson(query) {
   return new Promise((resolve) => {
     execFile(
       'yt-dlp',
       [
+        ...getCookieArgs(),
         '--dump-single-json',
         '--flat-playlist',
         '--no-warnings',
-        '--extractor-args', 'youtube:player_client=android_vr,ios',
+        '--extractor-args', 'youtube:player_client=web_music,android_vr',
         query,
       ],
       { timeout: 15000, maxBuffer: 10 * 1024 * 1024 },
-      (err, stdout) => {
-        if (err || !stdout) return resolve([]);
+      (err, stdout, stderr) => {
+        if (err || !stdout) {
+          if (stderr) console.error('yt-dlp search error:', stderr.slice(0, 300));
+          return resolve([]);
+        }
         try {
           const data = JSON.parse(stdout);
           resolve(Array.isArray(data.entries) ? data.entries : [data]);
@@ -46,16 +64,20 @@ function downloadBestStudioAudio(videoUrl, outTemplate) {
     execFile(
       'yt-dlp',
       [
+        ...getCookieArgs(),
         '-f', 'bestaudio[ext=m4a]/bestaudio',
         '--no-playlist',
         '--no-warnings',
-        '--extractor-args', 'youtube:player_client=android_vr,ios',
+        '--extractor-args', 'youtube:player_client=web_music,android_vr',
         '-o', outTemplate,
         videoUrl,
       ],
       { timeout: 45000 },
-      (err) => {
-        if (err) return resolve(null);
+      (err, _stdout, stderr) => {
+        if (err) {
+          if (stderr) console.error('yt-dlp download error:', stderr.slice(0, 300));
+          return resolve(null);
+        }
         const dir = path.dirname(outTemplate);
         const base = path.basename(outTemplate).replace('.%(ext)s', '');
         const found = fs.readdirSync(dir).find((f) => f.startsWith(base + '.') && !f.endsWith('.part'));
@@ -70,7 +92,7 @@ const server = http.createServer(async (req, res) => {
 
   if (url.pathname === '/' || url.pathname === '/health') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
-    return res.end(JSON.stringify({ ok: true, engine: 'yt-dlp' }));
+    return res.end(JSON.stringify({ ok: true, engine: 'yt-dlp', hasCookies: fs.existsSync(COOKIES_PATH) }));
   }
 
   if (url.pathname !== '/stream') {
@@ -170,5 +192,5 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`Pulse yt-dlp server listening on port ${PORT}`);
+  console.log(`Pulse yt-dlp server listening on port ${PORT} (cookies: ${fs.existsSync(COOKIES_PATH)})`);
 });
