@@ -39,7 +39,7 @@ function runYtDlpJson(query) {
         '--dump-single-json',
         '--flat-playlist',
         '--no-warnings',
-        '--extractor-args', 'youtube:player_client=tv_embedded,web_music,android_vr',
+       
         query,
       ],
       { timeout: 15000, maxBuffer: 10 * 1024 * 1024 },
@@ -72,7 +72,7 @@ function downloadBestStudioAudio(videoUrl, outTemplate) {
         '--audio-quality', '128K',
         '--no-playlist',
         '--no-warnings',
-        '--extractor-args', 'youtube:player_client=tv_embedded,web_music,android_vr',
+       
         '-o', outTemplate,
         videoUrl,
       ],
