@@ -35,11 +35,11 @@ function runYtDlpJson(query) {
     execFile(
       'yt-dlp',
       [
-        ...getCookieArgs(),
+        ...getCookieArgs(), '--js-runtimes', 'node',
         '--dump-single-json',
         '--flat-playlist',
         '--no-warnings',
-        '--extractor-args', 'youtube:player_client=web_music,android_vr',
+        '--extractor-args', 'youtube:player_client=tv_embedded,web_music,android_vr',
         query,
       ],
       { timeout: 15000, maxBuffer: 10 * 1024 * 1024 },
@@ -65,13 +65,18 @@ function downloadBestStudioAudio(videoUrl, outTemplate) {
       'yt-dlp',
       [
         ...getCookieArgs(),
-        '-f', 'bestaudio[ext=m4a]/bestaudio',
+        '--js-runtimes', 'node',
+        '-f', 'bestaudio/best',
+        '-x',
+        '--audio-format', 'm4a',
+        '--audio-quality', '128K',
         '--no-playlist',
         '--no-warnings',
-        '--extractor-args', 'youtube:player_client=web_music,android_vr',
+        '--extractor-args', 'youtube:player_client=tv_embedded,web_music,android_vr',
         '-o', outTemplate,
         videoUrl,
       ],
+
       { timeout: 45000 },
       (err, _stdout, stderr) => {
         if (err) {
